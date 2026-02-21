@@ -57,7 +57,10 @@ jobs:
           uv pip install -p .venv maturin pytest
 
       - name: Build and install dynojson (dev mode)
-        run: maturin develop --release
+        shell: bash
+        run: |
+          export PATH="${{ github.workspace }}/.venv/bin:${{ github.workspace }}/.venv/Scripts:$PATH"
+          maturin develop --release
         env:
           VIRTUAL_ENV: ${{ github.workspace }}/.venv
 
