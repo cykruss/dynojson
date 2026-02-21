@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/cykruss/dynojson/actions/workflows/CI.yml/badge.svg)](https://github.com/cykruss/dynojson/actions/workflows/CI.yml)
 [![PyPI](https://img.shields.io/pypi/v/dynojson)](https://pypi.org/project/dynojson/)
+[![crates.io](https://img.shields.io/crates/v/dynojson)](https://crates.io/crates/dynojson)
 [![Python](https://img.shields.io/pypi/pyversions/dynojson)](https://pypi.org/project/dynojson/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
