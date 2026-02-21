@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "dynojson"
-version = "0.1.0"
+version = "0.1.1"
 description = "Marshall/unmarshall JSON to/from DynamoDB JSON format — fast Python library backed by Rust"
 authors = [{ name = "cykruss" }]
 license = { text = "MIT" }
