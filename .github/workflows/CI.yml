@@ -51,14 +51,21 @@ jobs:
       - name: Install uv
         run: pip install uv
 
-      - name: Install maturin and test deps
-        run: uv pip install --system maturin pytest
+      - name: Create virtualenv and install deps
+        run: |
+          uv venv .venv
+          uv pip install -p .venv maturin pytest
 
       - name: Build and install dynojson (dev mode)
         run: maturin develop --release
+        env:
+          VIRTUAL_ENV: ${{ github.workspace }}/.venv
 
       - name: Run tests
-        run: pytest tests/ -v
+        shell: bash
+        run: |
+          export PATH="${{ github.workspace }}/.venv/bin:${{ github.workspace }}/.venv/Scripts:$PATH"
+          pytest tests/ -v
 
   # --------------------------------------------------------------------------
   # Build platform wheels (uploaded as artifacts for the publish jobs)
