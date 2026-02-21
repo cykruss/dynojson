@@ -62,8 +62,7 @@ mod python {
     #[pyfunction]
     #[pyo3(name = "marshall")]
     fn py_marshall(json_str: &str) -> PyResult<String> {
-        let value: serde_json::Value =
-            serde_json::from_str(json_str).map_err(json_err)?;
+        let value: serde_json::Value = serde_json::from_str(json_str).map_err(json_err)?;
         let converted = marshall::marshall_top_level(&value);
         serde_json::to_string(&converted).map_err(json_err)
     }
@@ -72,10 +71,8 @@ mod python {
     #[pyfunction]
     #[pyo3(name = "unmarshall")]
     fn py_unmarshall(json_str: &str) -> PyResult<String> {
-        let value: serde_json::Value =
-            serde_json::from_str(json_str).map_err(json_err)?;
-        let converted =
-            unmarshall::unmarshall_top_level(&value).map_err(dyno_err)?;
+        let value: serde_json::Value = serde_json::from_str(json_str).map_err(json_err)?;
+        let converted = unmarshall::unmarshall_top_level(&value).map_err(dyno_err)?;
         serde_json::to_string(&converted).map_err(json_err)
     }
 
@@ -83,10 +80,8 @@ mod python {
     #[pyfunction]
     #[pyo3(name = "get_property")]
     fn py_get_property(json_str: &str, path: &str) -> PyResult<String> {
-        let value: serde_json::Value =
-            serde_json::from_str(json_str).map_err(json_err)?;
-        let result =
-            property::get_property(&value, path).map_err(dyno_err)?;
+        let value: serde_json::Value = serde_json::from_str(json_str).map_err(json_err)?;
+        let result = property::get_property(&value, path).map_err(dyno_err)?;
 
         match result {
             Some(v) => serde_json::to_string(&v).map_err(json_err),

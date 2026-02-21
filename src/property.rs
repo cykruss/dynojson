@@ -87,10 +87,7 @@ fn resolve(subject: &Value, parts: &[String]) -> Option<Value> {
     // Wildcard expansion on arrays
     if part == "*" {
         let arr = subject.as_array()?;
-        let results: Vec<Value> = arr
-            .iter()
-            .filter_map(|item| resolve(item, rest))
-            .collect();
+        let results: Vec<Value> = arr.iter().filter_map(|item| resolve(item, rest)).collect();
         return Some(Value::Array(results));
     }
 
@@ -269,10 +266,7 @@ mod tests {
     #[test]
     fn falsy_property_object() {
         let subject = json!({"a": {"g": {}}});
-        assert_eq!(
-            get_property(&subject, "a.g").unwrap(),
-            Some(json!({}))
-        );
+        assert_eq!(get_property(&subject, "a.g").unwrap(), Some(json!({})));
     }
 
     // ── Path splitting ─────────────────────────────────────────────────

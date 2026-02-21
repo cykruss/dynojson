@@ -190,10 +190,7 @@ mod tests {
     #[test]
     fn unmarshall_list() {
         let input = json!({"L": [{"S": "a"}, {"S": "b"}, {"S": "c"}]});
-        assert_eq!(
-            unmarshall_value(&input).unwrap(),
-            json!(["a", "b", "c"])
-        );
+        assert_eq!(unmarshall_value(&input).unwrap(), json!(["a", "b", "c"]));
     }
 
     #[test]
@@ -206,10 +203,7 @@ mod tests {
     #[test]
     fn unmarshall_string_set() {
         let input = json!({"SS": ["a", "b", "c"]});
-        assert_eq!(
-            unmarshall_value(&input).unwrap(),
-            json!(["a", "b", "c"])
-        );
+        assert_eq!(unmarshall_value(&input).unwrap(), json!(["a", "b", "c"]));
     }
 
     #[test]
