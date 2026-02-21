@@ -1,0 +1,41 @@
+[package]
+name = "dynojson"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.70"
+authors = ["cykruss"]
+description = "Marshall/unmarshall JSON to/from DynamoDB JSON format"
+license = "MIT"
+repository = "https://github.com/cykruss/dynojson"
+homepage = "https://github.com/cykruss/dynojson"
+keywords = ["dynamodb", "json", "marshall", "unmarshall", "aws"]
+categories = ["encoding"]
+readme = "README.md"
+
+[lib]
+name = "dynojson"
+# "lib" — normal Rust crate for crates.io consumers
+# "cdylib" — native Python extension (only built when the 'python' feature is active)
+crate-type = ["lib", "cdylib"]
+
+[features]
+default = []
+# Enable the PyO3 Python extension module (used by maturin / pip install).
+python = ["dep:pyo3"]
+
+[dependencies]
+# Only compiled when the 'python' feature is active.
+pyo3 = { version = "0.24", features = ["extension-module", "abi3-py39"], optional = true }
+# preserve_order: deterministic output matching AWS SDK key ordering
+serde_json = { version = "1", features = ["preserve_order"] }
+# ergonomic custom error types
+thiserror = "2"
+# data parallelism for CPU-bound marshall/unmarshall of large arrays
+rayon = "1"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+opt-level = 3
+panic = "abort"
