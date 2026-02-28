@@ -117,3 +117,70 @@ class TestMarshall:
             "arr": {"L": [{"N": "1"}, {"S": "two"}]},
             "obj": {"M": {"nested": {"BOOL": True}}}
         }
+
+
+class TestMarshallDict:
+    """Tests for marshall with dict/list input (native Python objects)."""
+
+    def test_dict_input_returns_dict(self):
+        result = marshall({"key": "value"})
+        assert isinstance(result, dict)
+        assert result == {"key": {"S": "value"}}
+
+    def test_str_input_still_returns_str(self):
+        """Backwards compatibility: string in, string out."""
+        result = marshall('{"key":"value"}')
+        assert isinstance(result, str)
+
+    def test_dict_single_object(self):
+        result = marshall({
+            "name": "Alice",
+            "age": 30,
+            "active": True,
+            "address": None,
+        })
+        assert result == {
+            "name": {"S": "Alice"},
+            "age": {"N": "30"},
+            "active": {"BOOL": True},
+            "address": {"NULL": True},
+        }
+
+    def test_dict_nested(self):
+        result = marshall({"a": {"b": [1, 2]}})
+        assert result == {"a": {"M": {"b": {"L": [{"N": "1"}, {"N": "2"}]}}}}
+
+    def test_list_input_returns_list(self):
+        result = marshall([
+            {"type": "fruit", "items": ["apple", "kiwi"]},
+            {"type": "meat", "items": ["beef"]},
+        ])
+        assert isinstance(result, list)
+        assert result == [
+            {"type": {"S": "fruit"}, "items": {"L": [{"S": "apple"}, {"S": "kiwi"}]}},
+            {"type": {"S": "meat"}, "items": {"L": [{"S": "beef"}]}},
+        ]
+
+    def test_dict_empty_values(self):
+        result = marshall({"s": "", "a": [], "o": {}})
+        assert result == {"s": {"S": ""}, "a": {"L": []}, "o": {"M": {}}}
+
+    def test_dict_all_types(self):
+        result = marshall({
+            "str": "hello", "num": 42, "flt": 3.14,
+            "yes": True, "no": False, "nul": None,
+            "arr": [1, "two"], "obj": {"nested": True},
+        })
+        assert result == {
+            "str": {"S": "hello"}, "num": {"N": "42"}, "flt": {"N": "3.14"},
+            "yes": {"BOOL": True}, "no": {"BOOL": False}, "nul": {"NULL": True},
+            "arr": {"L": [{"N": "1"}, {"S": "two"}]},
+            "obj": {"M": {"nested": {"BOOL": True}}},
+        }
+
+    def test_dict_roundtrip(self):
+        """Marshall dict then unmarshall dict should return the original."""
+        original = {"name": "Alice", "age": 30, "scores": [100, 95]}
+        marshalled = marshall(original)
+        result = unmarshall(marshalled)
+        assert result == original

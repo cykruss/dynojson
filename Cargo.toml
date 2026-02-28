@@ -21,11 +21,13 @@ crate-type = ["lib", "cdylib"]
 [features]
 default = []
 # Enable the PyO3 Python extension module (used by maturin / pip install).
-python = ["dep:pyo3"]
+python = ["dep:pyo3", "dep:pythonize"]
 
 [dependencies]
 # Only compiled when the 'python' feature is active.
 pyo3 = { version = "0.24", features = ["extension-module", "abi3-py310"], optional = true }
+# serde_json::Value <-> Python dict/list conversion (PyO3 0.24 compatible)
+pythonize = { version = "0.24", optional = true }
 # preserve_order: deterministic output matching AWS SDK key ordering
 serde_json = { version = "1", features = ["preserve_order"] }
 # ergonomic custom error types

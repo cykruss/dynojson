@@ -41,6 +41,7 @@ pub mod unmarshall;
 mod python {
     use pyo3::exceptions::PyValueError;
     use pyo3::prelude::*;
+    use pyo3::types::PyString;
 
     use crate::error::DynoError;
     use crate::{marshall, property, unmarshall};
@@ -58,33 +59,70 @@ mod python {
         PyValueError::new_err(err.to_string())
     }
 
-    /// Convert a regular JSON string to DynamoDB JSON format.
+    /// Parse a `PyAny` input into a `serde_json::Value`.
+    ///
+    /// Returns `(value, was_str)` — the boolean tracks whether the input was a
+    /// string so we can return the same type.
+    fn parse_input(input: &Bound<'_, PyAny>) -> PyResult<(serde_json::Value, bool)> {
+        if let Ok(s) = input.downcast::<PyString>() {
+            let json_str = s.to_str()?;
+            let value = serde_json::from_str(json_str).map_err(json_err)?;
+            Ok((value, true))
+        } else {
+            let value: serde_json::Value =
+                pythonize::depythonize(input).map_err(|e| PyValueError::new_err(e.to_string()))?;
+            Ok((value, false))
+        }
+    }
+
+    /// Convert a `serde_json::Value` back to Python, matching the input type.
+    ///
+    /// If the caller passed a string, return a JSON string. If they passed a
+    /// dict/list, return a native Python object.
+    fn to_output(py: Python<'_>, value: &serde_json::Value, as_str: bool) -> PyResult<PyObject> {
+        if as_str {
+            let s = serde_json::to_string(value).map_err(json_err)?;
+            Ok(s.into_pyobject(py)?.into_any().unbind())
+        } else {
+            pythonize::pythonize(py, value)
+                .map(|bound| bound.unbind())
+                .map_err(|e| PyValueError::new_err(e.to_string()))
+        }
+    }
+
+    /// Convert regular JSON to DynamoDB JSON format.
+    ///
+    /// Accepts a JSON string, dict, or list. Returns the same type as the input.
     #[pyfunction]
     #[pyo3(name = "marshall")]
-    fn py_marshall(json_str: &str) -> PyResult<String> {
-        let value: serde_json::Value = serde_json::from_str(json_str).map_err(json_err)?;
+    fn py_marshall(input: &Bound<'_, PyAny>) -> PyResult<PyObject> {
+        let (value, as_str) = parse_input(input)?;
         let converted = marshall::marshall_top_level(&value);
-        serde_json::to_string(&converted).map_err(json_err)
+        Python::with_gil(|py| to_output(py, &converted, as_str))
     }
 
-    /// Convert a DynamoDB JSON string to regular JSON format.
+    /// Convert DynamoDB JSON to regular JSON format.
+    ///
+    /// Accepts a JSON string, dict, or list. Returns the same type as the input.
     #[pyfunction]
     #[pyo3(name = "unmarshall")]
-    fn py_unmarshall(json_str: &str) -> PyResult<String> {
-        let value: serde_json::Value = serde_json::from_str(json_str).map_err(json_err)?;
+    fn py_unmarshall(input: &Bound<'_, PyAny>) -> PyResult<PyObject> {
+        let (value, as_str) = parse_input(input)?;
         let converted = unmarshall::unmarshall_top_level(&value).map_err(dyno_err)?;
-        serde_json::to_string(&converted).map_err(json_err)
+        Python::with_gil(|py| to_output(py, &converted, as_str))
     }
 
-    /// Extract a nested property from a JSON string by dot-separated path.
+    /// Extract a nested property from JSON by dot-separated path.
+    ///
+    /// Accepts a JSON string, dict, or list. Returns the same type as the input.
     #[pyfunction]
     #[pyo3(name = "get_property")]
-    fn py_get_property(json_str: &str, path: &str) -> PyResult<String> {
-        let value: serde_json::Value = serde_json::from_str(json_str).map_err(json_err)?;
+    fn py_get_property(input: &Bound<'_, PyAny>, path: &str) -> PyResult<PyObject> {
+        let (value, as_str) = parse_input(input)?;
         let result = property::get_property(&value, path).map_err(dyno_err)?;
 
         match result {
-            Some(v) => serde_json::to_string(&v).map_err(json_err),
+            Some(v) => Python::with_gil(|py| to_output(py, &v, as_str)),
             None => Err(dyno_err(DynoError::PropertyNotFound {
                 path: path.to_owned(),
             })),

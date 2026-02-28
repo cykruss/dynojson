@@ -91,3 +91,28 @@ class TestGetProperty:
     def test_invalid_json_raises(self):
         with pytest.raises(ValueError):
             get_property("not json", "a")
+
+
+class TestGetPropertyDict:
+    """Tests for get_property with dict/list input (native Python objects)."""
+
+    def test_dict_input_returns_native(self):
+        result = get_property({"a": {"b": "c"}}, "a")
+        assert result == {"b": "c"}
+        assert isinstance(result, dict)
+
+    def test_dict_deep_path(self):
+        result = get_property({"a": {"b": "c"}}, "a.b")
+        assert result == "c"
+
+    def test_list_input_with_wildcard(self):
+        result = get_property([{"a": 1}, {"a": 2}, {"a": 3}], "*.a")
+        assert result == [1, 2, 3]
+
+    def test_list_input_with_index(self):
+        result = get_property([{"a": 10}, {"a": 20}], "1.a")
+        assert result == 20
+
+    def test_str_input_still_returns_str(self):
+        result = get_property('{"a":{"b":"c"}}', "a.b")
+        assert isinstance(result, str)

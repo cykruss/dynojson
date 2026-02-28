@@ -163,3 +163,68 @@ class TestUnmarshall:
         ]})
         result = unmarshall(marshall(original))
         assert json.loads(result) == json.loads(original)
+
+
+class TestUnmarshallDict:
+    """Tests for unmarshall with dict/list input (native Python objects)."""
+
+    def test_dict_input_returns_dict(self):
+        result = unmarshall({"key": {"S": "value"}})
+        assert isinstance(result, dict)
+        assert result == {"key": "value"}
+
+    def test_str_input_still_returns_str(self):
+        """Backwards compatibility: string in, string out."""
+        result = unmarshall('{"key":{"S":"value"}}')
+        assert isinstance(result, str)
+
+    def test_dict_single_object(self):
+        result = unmarshall({
+            "name": {"S": "Alice"},
+            "age": {"N": "30"},
+            "active": {"BOOL": True},
+            "address": {"NULL": True},
+        })
+        assert result == {
+            "name": "Alice",
+            "age": 30,
+            "active": True,
+            "address": None,
+        }
+
+    def test_dict_nested(self):
+        result = unmarshall({"a": {"M": {"b": {"L": [{"N": "1"}, {"N": "2"}]}}}})
+        assert result == {"a": {"b": [1, 2]}}
+
+    def test_list_input_returns_list(self):
+        result = unmarshall([
+            {"type": {"S": "fruit"}, "items": {"L": [{"S": "apple"}]}},
+            {"type": {"S": "meat"}, "items": {"L": [{"S": "beef"}]}},
+        ])
+        assert isinstance(result, list)
+        assert result == [
+            {"type": "fruit", "items": ["apple"]},
+            {"type": "meat", "items": ["beef"]},
+        ]
+
+    def test_dict_all_types(self):
+        result = unmarshall({
+            "str": {"S": "hello"},
+            "num": {"N": "42"},
+            "bool": {"BOOL": False},
+            "nul": {"NULL": True},
+            "list": {"L": [{"S": "a"}]},
+            "map": {"M": {"k": {"N": "1"}}},
+            "ss": {"SS": ["x", "y"]},
+            "ns": {"NS": ["10", "20"]},
+        })
+        assert result == {
+            "str": "hello",
+            "num": 42,
+            "bool": False,
+            "nul": None,
+            "list": ["a"],
+            "map": {"k": 1},
+            "ss": ["x", "y"],
+            "ns": [10, 20],
+        }
