@@ -26,21 +26,32 @@ pip install dynojson
 
 ## Python API
 
+All functions accept **JSON strings** or **Python dicts/lists** directly. The return type matches the input type.
+
 ```python
 from dynojson import marshall, unmarshall, get_property
 
-# Regular JSON → DynamoDB JSON
+# ── With dicts (recommended) ──────────────────────────────────────
+
+result = marshall({"name": "Alice", "age": 30})
+# {"name": {"S": "Alice"}, "age": {"N": "30"}}  ← returns a dict
+
+result = unmarshall({"name": {"S": "Alice"}, "age": {"N": "30"}})
+# {"name": "Alice", "age": 30}  ← returns a dict
+
+# ── With strings (also supported) ─────────────────────────────────
+
 result = marshall('{"name": "Alice", "age": 30}')
-# '{"name":{"S":"Alice"},"age":{"N":"30"}}'
+# '{"name":{"S":"Alice"},"age":{"N":"30"}}'  ← returns a string
 
-# DynamoDB JSON → Regular JSON
 result = unmarshall('{"name":{"S":"Alice"},"age":{"N":"30"}}')
-# '{"name":"Alice","age":30}'
+# '{"name":"Alice","age":30}'  ← returns a string
 
-# Extract a property before converting
-subset = get_property('{"Items":[{"type":{"S":"fruit"}}]}', "Items")
+# ── Extract a property ────────────────────────────────────────────
+
+subset = get_property({"Items": [{"type": {"S": "fruit"}}]}, "Items")
 result = unmarshall(subset)
-# '[{"type":"fruit"}]'
+# [{"type": "fruit"}]
 ```
 
 ## CLI Usage
@@ -117,12 +128,29 @@ $ aws dynamodb scan --table-name food | dynojson u -g "Items" -
 
 String sets (`SS`), number sets (`NS`), and binary types (`B`, `BS`) are also supported during unmarshalling.
 
+## Benchmarks
+
+The dict path is faster than the string path because it skips two JSON serialization round-trips (`json.dumps` + `json.loads` on the Python side).
+
+| Payload | Marshall speedup | Unmarshall speedup |
+|---------|------------------|--------------------|
+| Small (1 item) | 1.28x | 1.15x |
+| Medium (100 items) | 1.20x | 1.22x |
+| Large (10,000 items) | 1.14x | 1.22x |
+
+Run the benchmark yourself:
+
+```sh
+maturin develop --release
+python benchmarks/bench_marshall.py
+```
+
 ## Development
 
 ### Prerequisites
 
 - [Rust](https://rustup.rs/) (stable)
-- Python 3.9+
+- Python 3.10+
 - [uv](https://docs.astral.sh/uv/) (recommended) or pip
 - [maturin](https://www.maturin.rs/)
 
@@ -170,6 +198,8 @@ dynojson/
 │       ├── __init__.py      # Public Python API
 │       ├── _dynojson.pyi    # Type stubs
 │       └── cli.py           # CLI entry point
+├── benchmarks/
+│   └── bench_marshall.py   # String vs dict path benchmark
 └── tests/
     ├── test_marshall.py
     ├── test_unmarshall.py
