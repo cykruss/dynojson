@@ -143,8 +143,7 @@ mod python {
     ) -> PyResult<PyObject> {
         let contents = std::fs::read_to_string(input_path)
             .map_err(|e| PyValueError::new_err(format!("{input_path}: {e}")))?;
-        let mut value: serde_json::Value =
-            serde_json::from_str(&contents).map_err(json_err)?;
+        let mut value: serde_json::Value = serde_json::from_str(&contents).map_err(json_err)?;
 
         if let Some(path) = get {
             value = property::get_property(&value, path)
@@ -187,8 +186,7 @@ mod python {
     ) -> PyResult<PyObject> {
         let contents = std::fs::read_to_string(input_path)
             .map_err(|e| PyValueError::new_err(format!("{input_path}: {e}")))?;
-        let mut value: serde_json::Value =
-            serde_json::from_str(&contents).map_err(json_err)?;
+        let mut value: serde_json::Value = serde_json::from_str(&contents).map_err(json_err)?;
 
         if let Some(path) = get {
             value = property::get_property(&value, path)
@@ -219,8 +217,8 @@ mod python {
 
     /// Collect sorted `.json` file paths from a directory.
     fn collect_json_files(dir: &str) -> PyResult<Vec<std::path::PathBuf>> {
-        let entries = std::fs::read_dir(dir)
-            .map_err(|e| PyValueError::new_err(format!("{dir}: {e}")))?;
+        let entries =
+            std::fs::read_dir(dir).map_err(|e| PyValueError::new_err(format!("{dir}: {e}")))?;
         let mut files: Vec<std::path::PathBuf> = entries
             .filter_map(|entry| {
                 let entry = entry.ok()?;
@@ -251,8 +249,7 @@ mod python {
 
         let contents = std::fs::read_to_string(path)
             .map_err(|e| PyValueError::new_err(format!("{}: {e}", path.display())))?;
-        let mut value: serde_json::Value =
-            serde_json::from_str(&contents).map_err(json_err)?;
+        let mut value: serde_json::Value = serde_json::from_str(&contents).map_err(json_err)?;
 
         if let Some(prop) = get {
             value = property::get_property(&value, prop)
@@ -317,9 +314,8 @@ mod python {
                 .map_err(|e| PyValueError::new_err(format!("{output_path}: {e}")))?;
             for (filename, json) in &results {
                 let out_file = out_dir.join(filename);
-                std::fs::write(&out_file, json).map_err(|e| {
-                    PyValueError::new_err(format!("{}: {e}", out_file.display()))
-                })?;
+                std::fs::write(&out_file, json)
+                    .map_err(|e| PyValueError::new_err(format!("{}: {e}", out_file.display())))?;
             }
         }
 
