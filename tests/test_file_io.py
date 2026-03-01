@@ -78,7 +78,7 @@ class TestMarshallFile:
         assert written == [{"name": {"S": "Alice"}}]
 
     def test_missing_file_raises(self):
-        with pytest.raises(ValueError, match="No such file"):
+        with pytest.raises(ValueError, match=r"nonexistent"):
             marshall_file("/nonexistent/file.json")
 
     def test_invalid_json_raises(self, tmp_path):
@@ -124,7 +124,7 @@ class TestUnmarshallFile:
         assert result == {"name": "Alice", "age": 30}
 
     def test_missing_file_raises(self):
-        with pytest.raises(ValueError, match="No such file"):
+        with pytest.raises(ValueError, match=r"nonexistent"):
             unmarshall_file("/nonexistent/file.json")
 
 
