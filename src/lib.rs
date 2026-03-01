@@ -129,6 +129,241 @@ mod python {
         }
     }
 
+    /// Read a file, parse JSON, process it, and either write to an output file
+    /// or return a Python dict/list.
+    ///
+    /// Returns `None` when `output_path` is provided (result written to file),
+    /// or a Python dict/list when no output path is given.
+    #[pyfunction]
+    #[pyo3(name = "marshall_file", signature = (input_path, output_path=None, *, get=None))]
+    fn py_marshall_file(
+        input_path: &str,
+        output_path: Option<&str>,
+        get: Option<&str>,
+    ) -> PyResult<PyObject> {
+        let contents = std::fs::read_to_string(input_path)
+            .map_err(|e| PyValueError::new_err(format!("{input_path}: {e}")))?;
+        let mut value: serde_json::Value =
+            serde_json::from_str(&contents).map_err(json_err)?;
+
+        if let Some(path) = get {
+            value = property::get_property(&value, path)
+                .map_err(dyno_err)?
+                .ok_or_else(|| {
+                    dyno_err(DynoError::PropertyNotFound {
+                        path: path.to_owned(),
+                    })
+                })?;
+        }
+
+        let result = marshall::marshall_top_level(&value);
+
+        match output_path {
+            Some(out) => {
+                let json = serde_json::to_string(&result).map_err(json_err)?;
+                std::fs::write(out, json)
+                    .map_err(|e| PyValueError::new_err(format!("{out}: {e}")))?;
+                Python::with_gil(|py| Ok(py.None().into()))
+            }
+            None => Python::with_gil(|py| {
+                pythonize::pythonize(py, &result)
+                    .map(|bound| bound.unbind())
+                    .map_err(|e| PyValueError::new_err(e.to_string()))
+            }),
+        }
+    }
+
+    /// Read a DynamoDB JSON file, unmarshall it, and either write to an output
+    /// file or return a Python dict/list.
+    ///
+    /// Returns `None` when `output_path` is provided (result written to file),
+    /// or a Python dict/list when no output path is given.
+    #[pyfunction]
+    #[pyo3(name = "unmarshall_file", signature = (input_path, output_path=None, *, get=None))]
+    fn py_unmarshall_file(
+        input_path: &str,
+        output_path: Option<&str>,
+        get: Option<&str>,
+    ) -> PyResult<PyObject> {
+        let contents = std::fs::read_to_string(input_path)
+            .map_err(|e| PyValueError::new_err(format!("{input_path}: {e}")))?;
+        let mut value: serde_json::Value =
+            serde_json::from_str(&contents).map_err(json_err)?;
+
+        if let Some(path) = get {
+            value = property::get_property(&value, path)
+                .map_err(dyno_err)?
+                .ok_or_else(|| {
+                    dyno_err(DynoError::PropertyNotFound {
+                        path: path.to_owned(),
+                    })
+                })?;
+        }
+
+        let result = unmarshall::unmarshall_top_level(&value).map_err(dyno_err)?;
+
+        match output_path {
+            Some(out) => {
+                let json = serde_json::to_string(&result).map_err(json_err)?;
+                std::fs::write(out, json)
+                    .map_err(|e| PyValueError::new_err(format!("{out}: {e}")))?;
+                Python::with_gil(|py| Ok(py.None().into()))
+            }
+            None => Python::with_gil(|py| {
+                pythonize::pythonize(py, &result)
+                    .map(|bound| bound.unbind())
+                    .map_err(|e| PyValueError::new_err(e.to_string()))
+            }),
+        }
+    }
+
+    /// Collect sorted `.json` file paths from a directory.
+    fn collect_json_files(dir: &str) -> PyResult<Vec<std::path::PathBuf>> {
+        let entries = std::fs::read_dir(dir)
+            .map_err(|e| PyValueError::new_err(format!("{dir}: {e}")))?;
+        let mut files: Vec<std::path::PathBuf> = entries
+            .filter_map(|entry| {
+                let entry = entry.ok()?;
+                let path = entry.path();
+                if path.extension().and_then(|e| e.to_str()) == Some("json") && path.is_file() {
+                    Some(path)
+                } else {
+                    None
+                }
+            })
+            .collect();
+        files.sort();
+        Ok(files)
+    }
+
+    /// Read, parse, optionally extract a property, and apply a transform to a
+    /// single file. Returns `(filename, serialized_json)`.
+    fn process_file(
+        path: &std::path::Path,
+        get: Option<&str>,
+        transform: &(dyn Fn(&serde_json::Value) -> Result<serde_json::Value, PyErr> + Sync),
+    ) -> Result<(String, String), PyErr> {
+        let filename = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("unknown.json")
+            .to_owned();
+
+        let contents = std::fs::read_to_string(path)
+            .map_err(|e| PyValueError::new_err(format!("{}: {e}", path.display())))?;
+        let mut value: serde_json::Value =
+            serde_json::from_str(&contents).map_err(json_err)?;
+
+        if let Some(prop) = get {
+            value = property::get_property(&value, prop)
+                .map_err(dyno_err)?
+                .ok_or_else(|| {
+                    dyno_err(DynoError::PropertyNotFound {
+                        path: prop.to_owned(),
+                    })
+                })?;
+        }
+
+        let result = transform(&value)?;
+        let json = serde_json::to_string(&result).map_err(json_err)?;
+        Ok((filename, json))
+    }
+
+    /// Process all `.json` files in a directory, writing results to an output
+    /// directory (mirror mode) or a single merged JSON array file (merge mode).
+    /// Returns the number of files processed.
+    fn process_dir(
+        input_dir: &str,
+        output_path: &str,
+        get: Option<&str>,
+        merge: bool,
+        transform: &(dyn Fn(&serde_json::Value) -> Result<serde_json::Value, PyErr> + Sync),
+    ) -> PyResult<usize> {
+        use rayon::prelude::*;
+
+        let files = collect_json_files(input_dir)?;
+        let count = files.len();
+
+        if count == 0 {
+            if merge {
+                std::fs::write(output_path, "[]")
+                    .map_err(|e| PyValueError::new_err(format!("{output_path}: {e}")))?;
+            }
+            return Ok(0);
+        }
+
+        let results: Result<Vec<(String, String)>, PyErr> = files
+            .par_iter()
+            .map(|path| process_file(path, get, transform))
+            .collect();
+        let results = results?;
+
+        if merge {
+            // Write all results as a JSON array to a single file
+            let merged = format!(
+                "[{}]",
+                results
+                    .iter()
+                    .map(|(_, json)| json.as_str())
+                    .collect::<Vec<_>>()
+                    .join(",")
+            );
+            std::fs::write(output_path, merged)
+                .map_err(|e| PyValueError::new_err(format!("{output_path}: {e}")))?;
+        } else {
+            // Mirror mode: write each result to output_path/<filename>
+            let out_dir = std::path::Path::new(output_path);
+            std::fs::create_dir_all(out_dir)
+                .map_err(|e| PyValueError::new_err(format!("{output_path}: {e}")))?;
+            for (filename, json) in &results {
+                let out_file = out_dir.join(filename);
+                std::fs::write(&out_file, json).map_err(|e| {
+                    PyValueError::new_err(format!("{}: {e}", out_file.display()))
+                })?;
+            }
+        }
+
+        Ok(count)
+    }
+
+    /// Process all `.json` files in a directory, marshalling each to DynamoDB
+    /// JSON format.
+    ///
+    /// In mirror mode (default), writes each result to `output_path/<filename>`.
+    /// In merge mode (`merge=True`), writes all results as a JSON array to
+    /// `output_path`. Returns the number of files processed.
+    #[pyfunction]
+    #[pyo3(name = "marshall_dir", signature = (input_dir, output_path, *, get=None, merge=false))]
+    fn py_marshall_dir(
+        input_dir: &str,
+        output_path: &str,
+        get: Option<&str>,
+        merge: bool,
+    ) -> PyResult<usize> {
+        process_dir(input_dir, output_path, get, merge, &|value| {
+            Ok(marshall::marshall_top_level(value))
+        })
+    }
+
+    /// Process all `.json` files in a directory, unmarshalling each from
+    /// DynamoDB JSON to regular JSON.
+    ///
+    /// In mirror mode (default), writes each result to `output_path/<filename>`.
+    /// In merge mode (`merge=True`), writes all results as a JSON array to
+    /// `output_path`. Returns the number of files processed.
+    #[pyfunction]
+    #[pyo3(name = "unmarshall_dir", signature = (input_dir, output_path, *, get=None, merge=false))]
+    fn py_unmarshall_dir(
+        input_dir: &str,
+        output_path: &str,
+        get: Option<&str>,
+        merge: bool,
+    ) -> PyResult<usize> {
+        process_dir(input_dir, output_path, get, merge, &|value| {
+            unmarshall::unmarshall_top_level(value).map_err(dyno_err)
+        })
+    }
+
     /// The native extension module exposed to Python as `dynojson._dynojson`.
     #[pymodule]
     #[pyo3(name = "_dynojson")]
@@ -137,6 +372,10 @@ mod python {
         m.add_function(wrap_pyfunction!(py_marshall, m)?)?;
         m.add_function(wrap_pyfunction!(py_unmarshall, m)?)?;
         m.add_function(wrap_pyfunction!(py_get_property, m)?)?;
+        m.add_function(wrap_pyfunction!(py_marshall_file, m)?)?;
+        m.add_function(wrap_pyfunction!(py_unmarshall_file, m)?)?;
+        m.add_function(wrap_pyfunction!(py_marshall_dir, m)?)?;
+        m.add_function(wrap_pyfunction!(py_unmarshall_dir, m)?)?;
         Ok(())
     }
 }

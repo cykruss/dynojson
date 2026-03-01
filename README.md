@@ -54,6 +54,36 @@ result = unmarshall(subset)
 # [{"type": "fruit"}]
 ```
 
+## File & Directory API
+
+Process files and directories directly — Rust handles all I/O, skipping Python-Rust FFI overhead for large payloads.
+
+```python
+from dynojson import marshall_file, unmarshall_file, marshall_dir, unmarshall_dir
+
+# ── Single file ─────────────────────────────────────────────────
+
+# File → dict (no output_path)
+result = marshall_file("data.json")
+
+# File → file (with output_path)
+marshall_file("data.json", "output.json")
+
+# With property extraction
+result = unmarshall_file("scan.json", get="Items")
+
+# ── Directory batch processing ──────────────────────────────────
+
+# Mirror mode — one output file per input file
+count = marshall_dir("input/", "output/")
+
+# Merge mode — all results into a single JSON array
+count = unmarshall_dir("input/", "merged.json", merge=True)
+
+# With property extraction (e.g. DynamoDB scan exports)
+count = unmarshall_dir("scans/", "output/", get="Items")
+```
+
 ## CLI Usage
 
 ```sh
@@ -204,6 +234,7 @@ dynojson/
     ├── test_marshall.py
     ├── test_unmarshall.py
     ├── test_property.py
+    ├── test_file_io.py
     └── test_cli.py
 ```
 

@@ -16,6 +16,24 @@ get_property(json_str, path) -> str
     Supports ``*`` wildcard to expand array items.
 """
 
-from ._dynojson import __version__, get_property, marshall, unmarshall
+from ._dynojson import (
+    __version__,
+    get_property,
+    marshall,
+    marshall_dir,
+    marshall_file,
+    unmarshall,
+    unmarshall_dir,
+    unmarshall_file,
+)
 
-__all__ = ["marshall", "unmarshall", "get_property", "__version__"]
+__all__ = [
+    "marshall",
+    "unmarshall",
+    "marshall_file",
+    "unmarshall_file",
+    "marshall_dir",
+    "unmarshall_dir",
+    "get_property",
+    "__version__",
+]
