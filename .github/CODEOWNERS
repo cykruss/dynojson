@@ -1,0 +1,8 @@
+# Default owner for everything
+* @cykruss
+
+# Critical paths — explicit ownership
+src/          @cykruss
+.github/      @cykruss
+Cargo.toml    @cykruss
+pyproject.toml @cykruss
