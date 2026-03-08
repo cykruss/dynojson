@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "dynojson"
-version = "0.2.0"
+version = "0.3.0"
 description = "Marshall/unmarshall JSON to/from DynamoDB JSON format — fast Python library backed by Rust"
 authors = [{ name = "cykruss" }]
 license = { text = "MIT" }
@@ -40,7 +40,7 @@ Changelog = "https://github.com/cykruss/dynojson/releases"
 
 [tool.maturin]
 python-source = "python"
-features = ["python"]
+features = ["python", "parquet"]
 module-name = "dynojson._dynojson"
 
 [tool.pytest.ini_options]

@@ -37,3 +37,11 @@ __all__ = [
     "get_property",
     "__version__",
 ]
+
+# Parquet support is optional — only available when compiled with the "parquet" feature.
+try:
+    from ._dynojson import to_parquet, unmarshall_dir_to_parquet, unmarshall_to_parquet
+
+    __all__ += ["to_parquet", "unmarshall_to_parquet", "unmarshall_dir_to_parquet"]
+except ImportError:
+    pass

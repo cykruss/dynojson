@@ -44,6 +44,40 @@ pub enum DynoError {
     /// be marshalled/unmarshalled.
     #[error("Property is not an object: '{path}'")]
     PropertyNotObject { path: String },
+
+    /// An error occurred while writing Parquet output.
+    #[cfg(feature = "parquet")]
+    #[error("Parquet write error: {0}")]
+    ParquetError(String),
+
+    /// An error occurred during Arrow schema inference or conversion.
+    #[cfg(feature = "parquet")]
+    #[error("Arrow error: {0}")]
+    ArrowError(String),
+
+    /// A user-specified column type could not be parsed.
+    #[cfg(feature = "parquet")]
+    #[error("Invalid column type specification: '{spec}'")]
+    InvalidColumnSpec { spec: String },
+
+    /// Input was not an array of objects (required for Parquet conversion).
+    #[cfg(feature = "parquet")]
+    #[error("Parquet output requires an array of JSON objects")]
+    NotAnArrayOfObjects,
+}
+
+#[cfg(feature = "parquet")]
+impl From<parquet::errors::ParquetError> for DynoError {
+    fn from(e: parquet::errors::ParquetError) -> Self {
+        DynoError::ParquetError(e.to_string())
+    }
+}
+
+#[cfg(feature = "parquet")]
+impl From<arrow_schema::ArrowError> for DynoError {
+    fn from(e: arrow_schema::ArrowError) -> Self {
+        DynoError::ArrowError(e.to_string())
+    }
 }
 
 /// Convenience alias used throughout the crate.

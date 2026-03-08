@@ -1,6 +1,6 @@
 [package]
 name = "dynojson"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 rust-version = "1.70"
 authors = ["cykruss"]
@@ -22,6 +22,8 @@ crate-type = ["lib", "cdylib"]
 default = []
 # Enable the PyO3 Python extension module (used by maturin / pip install).
 python = ["dep:pyo3", "dep:pythonize"]
+# Enable Parquet output support (JSON/DynamoDB JSON → Parquet).
+parquet = ["dep:arrow-json", "dep:arrow-schema", "dep:parquet"]
 
 [dependencies]
 # Only compiled when the 'python' feature is active.
@@ -34,6 +36,20 @@ serde_json = { version = "1", features = ["preserve_order"] }
 thiserror = "2"
 # data parallelism for CPU-bound marshall/unmarshall of large arrays
 rayon = "1"
+# Parquet output support (only compiled when the 'parquet' feature is active).
+arrow-json = { version = "54", optional = true }
+arrow-schema = { version = "54", optional = true }
+parquet = { version = "54", optional = true, default-features = false, features = ["arrow", "snap"] }
+
+[dev-dependencies]
+# For benchmarks — reading Parquet back to verify output.
+criterion = { version = "0.5", features = ["html_reports"] }
+bytes = "1"
+
+[[bench]]
+name = "parquet_bench"
+harness = false
+required-features = ["parquet"]
 
 [profile.release]
 lto = true

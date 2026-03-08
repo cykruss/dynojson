@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-03-07
+
+### Added
+
+- **Parquet output support** (feature-gated behind `parquet`): Convert JSON or DynamoDB JSON directly to Apache Parquet files. Available in both the Rust crate and Python package.
+  - `to_parquet()`: Convert a JSON array (string or list of dicts) to a Parquet file.
+  - `unmarshall_to_parquet()`: Unmarshall a DynamoDB JSON file and write as Parquet.
+  - `unmarshall_dir_to_parquet()`: Batch-process a directory of DynamoDB JSON files into a single Parquet file.
+- **Auto-inferred schema**: Arrow schema is automatically inferred from JSON data with all fields made nullable for DynamoDB's heterogeneous key sets.
+- **Column selection**: Optional `columns` parameter to project only specific columns into Parquet output.
+- **Column type specification**: `column_specs` parameter accepts `"name:type"` DSL strings (e.g., `"age:int64"`, `"tags:list<string>"`) for column selection with type overrides. Supported types: `string`/`utf8`, `int32`, `int64`, `float32`/`float`, `float64`/`double`, `bool`/`boolean`, `binary`, `list<T>`.
+- **Configurable flattening**: `flatten` option to flatten nested JSON maps into dot-separated column names, with configurable `flatten_depth`, `flatten_separator`, and `flatten_arrays` options.
+- **Compression options**: Supports `snappy` (default), `gzip`, `zstd`, `lz4`, and `none` compression codecs.
+- **Configurable batch size**: `batch_size` parameter controls rows per internal RecordBatch (default: 8192).
+- **Criterion benchmarks** for Parquet output (`benches/parquet_bench.rs`): flat/nested records at various sizes, flatten, column projection.
+- Rust public API: `write_parquet()`, `write_parquet_bytes()`, `ParquetOptions`, `FlattenOptions`, `ColumnSpec`, `parse_column_spec()`, `flatten_json()`.
+
+### Changed
+
+- CI: Added `cargo clippy` and `cargo test` with `--features parquet`.
+- README: Added Parquet output documentation (Rust/Python examples, options table, column specs, flattening), API documentation section, updated project structure.
+- Python wheels now include Parquet support by default.
+
 ## [0.2.0] - 2026-02-28
 
 ### Added
@@ -54,7 +77,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Multi-platform wheels: Linux (x86_64, aarch64), macOS (Apple Silicon), Windows (x86_64).
 - Published to both [PyPI](https://pypi.org/project/dynojson/) and [crates.io](https://crates.io/crates/dynojson).
 
-[Unreleased]: https://github.com/cykruss/dynojson/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/cykruss/dynojson/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/cykruss/dynojson/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/cykruss/dynojson/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/cykruss/dynojson/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/cykruss/dynojson/compare/v0.1.0...v0.1.1

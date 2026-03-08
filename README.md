@@ -145,6 +145,81 @@ $ dynojson m -g "fruits.*.name" food.json
 $ aws dynamodb scan --table-name food | dynojson u -g "Items" -
 ```
 
+## Parquet Output
+
+Convert JSON or DynamoDB JSON directly to Apache Parquet — ideal for analytics pipelines. Available as a Rust feature (`parquet`) and included in the Python package by default.
+
+### Rust
+
+```toml
+dynojson = { version = "0.3", features = ["parquet"] }
+```
+
+```rust
+use dynojson::parquet::{write_parquet, ParquetOptions};
+use serde_json::json;
+use std::path::Path;
+
+let records = vec![
+    json!({"name": "Alice", "age": 30}),
+    json!({"name": "Bob", "age": 25}),
+];
+write_parquet(&records, Path::new("output.parquet"), &ParquetOptions::default()).unwrap();
+```
+
+### Python
+
+```python
+from dynojson import to_parquet, unmarshall_to_parquet, unmarshall_dir_to_parquet
+
+# JSON array → Parquet
+to_parquet([{"name": "Alice", "age": 30}], "output.parquet")
+
+# DynamoDB JSON file → Parquet (unmarshall + convert)
+unmarshall_to_parquet("scan_result.json", "output.parquet", get="Items")
+
+# Directory of DynamoDB JSON files → single Parquet
+count = unmarshall_dir_to_parquet("exports/", "merged.parquet")
+```
+
+### Options
+
+All Parquet functions accept these keyword arguments:
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `compression` | `"snappy"` | `"snappy"`, `"gzip"`, `"zstd"`, `"lz4"`, `"none"` |
+| `batch_size` | `8192` | Rows per internal RecordBatch |
+| `columns` | `None` | List of column names to include (projection) |
+| `column_specs` | `None` | List of `"name:type"` specs with optional type overrides |
+| `flatten` | `False` | Flatten nested JSON maps into dot-separated columns |
+| `flatten_depth` | `None` | Max nesting depth to flatten (`None` = unlimited) |
+| `flatten_separator` | `"."` | Separator for flattened keys |
+| `flatten_arrays` | `False` | Also flatten arrays with index suffixes |
+
+### Column Type Specification
+
+Use `column_specs` to select columns and optionally override their Arrow types:
+
+```python
+to_parquet(data, "output.parquet", column_specs=["id:int64", "name:string", "tags:list<string>"])
+```
+
+Supported types: `string`/`utf8`, `int32`, `int64`, `float32`/`float`, `float64`/`double`, `bool`/`boolean`, `binary`, `list<T>`.
+
+### Flatten Nested Maps
+
+```python
+# {"profile": {"bio": "Engineer"}} → columns: profile.bio
+to_parquet(data, "output.parquet", flatten=True)
+
+# Control depth (only top level)
+to_parquet(data, "output.parquet", flatten=True, flatten_depth=1)
+
+# Custom separator
+to_parquet(data, "output.parquet", flatten=True, flatten_separator="__")
+```
+
 ## DynamoDB type mapping
 
 | JSON type | DynamoDB descriptor |
@@ -184,6 +259,16 @@ python benchmarks/bench_marshall.py
 - [uv](https://docs.astral.sh/uv/) (recommended) or pip
 - [maturin](https://www.maturin.rs/)
 
+### API Documentation
+
+Generate and view the Rust documentation locally:
+
+```sh
+cargo doc --features parquet --open
+```
+
+All public types and functions are documented with `///` doc comments and examples.
+
 ### Setup
 
 ```sh
@@ -203,9 +288,13 @@ maturin develop
 
 # Run Rust tests
 cargo test --lib
+cargo test --lib --features parquet
 
 # Run Python tests
 pytest tests/ -v
+
+# Run Parquet benchmarks
+cargo bench --features parquet
 ```
 
 ### Project structure
@@ -222,12 +311,15 @@ dynojson/
 │   ├── error.rs             # Custom error types (thiserror)
 │   ├── marshall.rs          # Regular JSON → DynamoDB JSON
 │   ├── unmarshall.rs        # DynamoDB JSON → regular JSON
-│   └── property.rs          # Dot-path property extraction
+│   ├── property.rs          # Dot-path property extraction
+│   └── parquet.rs           # Parquet output (feature-gated)
 ├── python/
 │   └── dynojson/
 │       ├── __init__.py      # Public Python API
 │       ├── _dynojson.pyi    # Type stubs
 │       └── cli.py           # CLI entry point
+├── benches/
+│   └── parquet_bench.rs    # Criterion benchmarks for Parquet output
 ├── benchmarks/
 │   └── bench_marshall.py   # String vs dict path benchmark
 └── tests/

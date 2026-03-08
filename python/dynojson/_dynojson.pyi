@@ -181,4 +181,118 @@ def unmarshall_dir(
     """
     ...
 
+def to_parquet(
+    input: str | list[dict[str, Any]],
+    output_path: str,
+    *,
+    compression: str = "snappy",
+    batch_size: int = 8192,
+    columns: list[str] | None = None,
+    column_specs: list[str] | None = None,
+    flatten: bool = False,
+    flatten_depth: int | None = None,
+    flatten_separator: str = ".",
+    flatten_arrays: bool = False,
+) -> None:
+    """Convert a JSON array to a Parquet file.
+
+    Args:
+        input: A JSON string (array) or list of dicts.
+        output_path: Path to write the ``.parquet`` file.
+        compression: Compression codec — ``"snappy"`` (default), ``"gzip"``,
+            ``"zstd"``, ``"lz4"``, or ``"none"``.
+        batch_size: Maximum rows per internal RecordBatch (default: 8192).
+        columns: Optional list of column names to include (projection).
+        column_specs: Optional list of ``"name:type"`` specs for column
+            selection with type overrides. Supersedes ``columns``.
+        flatten: If ``True``, flatten nested JSON maps into dot-separated
+            column names before writing.
+        flatten_depth: Maximum nesting depth to flatten (default: unlimited).
+        flatten_separator: Separator for flattened keys (default: ``"."``).
+        flatten_arrays: If ``True``, also flatten arrays with index suffixes.
+
+    Raises:
+        ValueError: If the input is not a valid JSON array, or a Parquet/Arrow
+            error occurs during conversion.
+    """
+    ...
+
+def unmarshall_to_parquet(
+    input_path: str,
+    output_path: str,
+    *,
+    get: str | None = None,
+    compression: str = "snappy",
+    batch_size: int = 8192,
+    columns: list[str] | None = None,
+    column_specs: list[str] | None = None,
+    flatten: bool = False,
+    flatten_depth: int | None = None,
+    flatten_separator: str = ".",
+    flatten_arrays: bool = False,
+) -> None:
+    """Unmarshall a DynamoDB JSON file and write the result as Parquet.
+
+    Args:
+        input_path: Path to a DynamoDB JSON file.
+        output_path: Path to write the ``.parquet`` file.
+        get: Optional dot-separated property path to extract before
+            unmarshalling.
+        compression: Compression codec (default: ``"snappy"``).
+        batch_size: Maximum rows per internal RecordBatch (default: 8192).
+        columns: Optional column projection list.
+        column_specs: Optional ``"name:type"`` specs (supersedes ``columns``).
+        flatten: Flatten nested maps (default: ``False``).
+        flatten_depth: Max flatten depth (default: unlimited).
+        flatten_separator: Separator for flattened keys (default: ``"."``).
+        flatten_arrays: Also flatten arrays (default: ``False``).
+
+    Raises:
+        ValueError: If the file cannot be read, the unmarshalled result is not
+            an array, or a Parquet/Arrow error occurs.
+    """
+    ...
+
+def unmarshall_dir_to_parquet(
+    input_dir: str,
+    output_path: str,
+    *,
+    get: str | None = None,
+    compression: str = "snappy",
+    batch_size: int = 8192,
+    columns: list[str] | None = None,
+    column_specs: list[str] | None = None,
+    flatten: bool = False,
+    flatten_depth: int | None = None,
+    flatten_separator: str = ".",
+    flatten_arrays: bool = False,
+) -> int:
+    """Unmarshall all DynamoDB JSON files in a directory into a single Parquet file.
+
+    Processes all ``.json`` files in ``input_dir``, unmarshalls each from
+    DynamoDB JSON, and merges the results into a single Parquet file at
+    ``output_path``.
+
+    Args:
+        input_dir: Path to a directory containing DynamoDB JSON files.
+        output_path: Path to write the merged ``.parquet`` file.
+        get: Optional property path to extract from each file.
+        compression: Compression codec (default: ``"snappy"``).
+        batch_size: Maximum rows per internal RecordBatch (default: 8192).
+        columns: Optional column projection list.
+        column_specs: Optional ``"name:type"`` specs (supersedes ``columns``).
+        flatten: Flatten nested maps (default: ``False``).
+        flatten_depth: Max flatten depth (default: unlimited).
+        flatten_separator: Separator for flattened keys (default: ``"."``).
+        flatten_arrays: Also flatten arrays (default: ``False``).
+
+    Returns:
+        The number of ``.json`` files processed.
+
+    Raises:
+        ValueError: If the directory cannot be read, a file contains invalid
+            JSON, or a Parquet/Arrow error occurs.
+    """
+    ...
+
 __version__: str
